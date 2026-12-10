@@ -1,0 +1,1 @@
+"""The sandglass exhibition desk."""

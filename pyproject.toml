@@ -1,0 +1,6 @@
+[project]
+name = "sandglass"
+version = "1.0.0"
+description = "A workbench for reading, editing and projecting sand painting tapes"
+requires-python = ">=3.11"
+dependencies = []
