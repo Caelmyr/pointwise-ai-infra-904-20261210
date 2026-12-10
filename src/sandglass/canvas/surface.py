@@ -10,12 +10,12 @@ class Table:
         self.finished = False
         self.depositions = 0
         self.handlers = {'O': self.open_layer, 'D': self.scatter, 'C': self.close_layer,
-                         'F': self.take_frame, 'S': self.seal}
+                         'F': self.take_frame, 'R': self.erase_layer, 'S': self.seal}
 
     def apply(self, command):
         if self.finished:
             raise WireError(command.start, 'canvas was already sealed')
-        self.handlers[command.op](command)
+        return self.handlers[command.op](command)
 
     def open_layer(self, command):
         if self.active is not None:
@@ -42,6 +42,21 @@ class Table:
         if self.active is None or not self.depositions:
             raise WireError(command.start, 'a layer requires a deposition before closure')
         self.active = None
+
+    def erase_layer(self, command):
+        if self.active is not None:
+            raise WireError(command.start, 'erasure requires every layer to be closed')
+        layer = command.parameters['layer']
+        if layer not in self.layers:
+            raise WireError(command.start, 'erasure target is not a prepared layer')
+        row = self.layers[layer]
+        erased = []
+        for index in command.parameters['grids']:
+            if row['cells'][index]:
+                row['cells'][index] = 0
+                row['sources'][index] = None
+                erased.append(index)
+        return erased
 
     def take_frame(self, command):
         if self.active is not None or not self.layers:

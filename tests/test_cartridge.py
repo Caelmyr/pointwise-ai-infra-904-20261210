@@ -73,3 +73,20 @@ class TestCartridge(GalleryCase):
         self.assertEqual(len(self.call('cards')), 1)
         issued = self.call('docket', 'workshop')
         self.assertIn(issued['cells'], outcomes)
+
+    def test_veil_freeze_and_quick_options_both_fit_nine_slots(self):
+        self.capture('veil', 'veil')
+        self.call('extract', 'veil', 'veil-full', ['底纹', '落砂', '擦纹'])
+        self.call('extract', 'veil', 'veil-still', ['擦纹'])
+        self.call('condense', 'veil-full', 'veil-quick')
+        self.stock()
+        order = {'exhibit': 'veil-show', 'screen': 'glass', 'edit': 'veil-still', 'card': 'veil-card'}
+        freeze = self.call('estimate', order)
+        quick = self.call('estimate', {**order, 'edit': 'veil-quick'})
+        self.assertEqual((freeze['cells_needed'], quick['cells_needed']), (6, 9))
+        self.assertTrue(freeze['supported_width'] and quick['supported_width'])
+        ticket = self.call('issue', {**order, 'edit': 'veil-quick'})
+        self.assertEqual((ticket['width'], ticket['cells'], ticket['remaining']), (3, 9, 0))
+        self.assertEqual([frame['name'] for frame in ticket['frames']], ['底纹', '落砂', '擦纹'])
+        colors = [frame['colors'] for frame in self.call('card-frames', 'veil-show')['frames']]
+        self.assertEqual(colors, [[2, 0, 3], [4, 5, 3], [4, 5, 3]])

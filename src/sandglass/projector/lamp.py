@@ -2,7 +2,8 @@ from ..shelf import Refusal, digest, integer, raw_json
 
 
 def first_light(device):
-    return {'device': device, 'mounted': None, 'next': 0, 'displayed': None, 'history': [], 'cycle': 0}
+    return {'device': device, 'mounted': None, 'next': 0, 'displayed': None, 'history': [], 'cycle': 0,
+            'actions': {}}
 
 
 def attach(state, card):

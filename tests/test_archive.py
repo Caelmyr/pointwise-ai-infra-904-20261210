@@ -60,3 +60,46 @@ class TestArchive(GalleryCase):
         self.assertIsNone(last['next'])
         self.assertEqual(last['frames'][0]['name'], '落砂')
         self.assertEqual(self.call('trace', 'original', '落砂', 1)['visible']['layer'], 2)
+
+    def test_veil_tapes_import_identically_across_chunkings(self):
+        for name in ('veil', 'veil-control'):
+            raw = load_tape(name)
+            whole = self.capture(name, name)
+            self.assertEqual(whole['state'], 'verified')
+            self.again()
+            singles = self.capture(name, name, chunks=[f'{n:02x}' for n in raw])
+            uneven = self.capture(name, name, chunks=[raw[:36].hex(), raw[36:43].hex(), raw[43:].hex()])
+            self.assertEqual(singles, whole)
+            self.assertEqual(uneven, whole)
+
+    def test_veil_erasure_is_reviewable_from_archive(self):
+        self.capture('veil', 'veil')
+        event = self.call('command', 'veil', 9)
+        self.assertEqual(event['command']['op'], 'R')
+        self.assertEqual(event['command']['erased'], [0, 1])
+        self.assertEqual(event['wire']['bytes'], '52010002c0')
+        layers = self.call('layers', 'veil')['layers']
+        self.assertEqual(layers[0]['erasures'][0]['at'], [35, 40])
+
+    def test_swapped_target_layer_changes_screen_and_sources(self):
+        self.capture('veil', 'veil')
+        self.capture('veil-control', 'veil-control')
+        veil_last = self.call('storyboard', 'veil', 3, 1)['frames'][0]
+        control_last = self.call('storyboard', 'veil-control', 3, 1)['frames'][0]
+        self.assertEqual(veil_last['cells'], [0, 4, 5, 0, 3, 0])
+        self.assertEqual(control_last['cells'], [1, 2, 5, 0, 3, 0])
+        self.assertIsNone(veil_last['visible'][0])
+        self.assertEqual(control_last['visible'][0]['layer'], 1)
+        self.assertEqual(veil_last['visible'][1]['layer'], 2)
+        self.assertEqual(control_last['visible'][1]['layer'], 1)
+
+    def test_incomplete_or_dangling_erasure_never_issues_a_card(self):
+        raw = load_tape('veil')
+        torn = self.capture('torn', chunks=[raw[:-1].hex()])
+        self.assertEqual(torn['state'], 'denied')
+        dangling = raw[:36] + b'\x07' + raw[37:]
+        bad = self.capture('bad-target', chunks=[dangling.hex()])
+        self.assertEqual(bad['state'], 'denied')
+        self.assertEqual(bad['error']['offset'], 35)
+        with self.assertRaisesRegex(Refusal, 'quarantined'):
+            self.call('extract', 'bad-target', 'nope', ['擦纹'])

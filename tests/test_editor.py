@@ -55,3 +55,18 @@ class TestEditor(GalleryCase):
         self.assertIn('002｜4 5 3｜铺砂', self.call('edit-plate', 'cut')['plate'])
         mask = self.call('color-mask', 'cut', 5)['frames']
         self.assertEqual([row['slots'] for row in mask], [[], [1], [1]])
+
+    def test_condense_pairs_grids_by_larger_color(self):
+        self.capture('veil', 'veil')
+        self.call('extract', 'veil', 'full', ['底纹', '落砂', '擦纹'])
+        quick = self.call('condense', 'full', 'quick')
+        self.assertEqual(quick['width'], 3)
+        self.assertEqual([frame['colors'] for frame in quick['frames']],
+                         [[2, 0, 3], [4, 5, 3], [4, 5, 3]])
+        self.assertEqual(quick['made_from']['kind'], 'condense')
+        self.assertEqual(self.call('lineage', 'quick')['source']['name'], 'full')
+
+    def test_condense_rejects_odd_width(self):
+        self.manual()
+        with self.assertRaisesRegex(Refusal, 'even'):
+            self.call('condense', 'cut', 'half')

@@ -1,5 +1,5 @@
 from ..cartridge import PrintCounter
-from ..shelf import Refusal, integer, slug
+from ..shelf import Refusal, integer, label, slug
 from .lamp import attach, detach, expose, first_light, lamp_panel, photometer, playback_text, sequence, visible_delta
 
 AREA = 'projection'
@@ -13,7 +13,9 @@ class ProjectionBooth:
     def _read(self, name):
         slug(name)
         self.cards.display(name)
-        return self.shelf.read(AREA, name, optional=True) or first_light(name)
+        state = self.shelf.read(AREA, name, optional=True) or first_light(name)
+        state.setdefault('actions', {})
+        return state
 
     def mount(self, name, exhibit):
         state = self._read(name)
@@ -32,10 +34,16 @@ class ProjectionBooth:
         state = self._read(name)
         return lamp_panel(self._save(state, detach(state, slug(exhibit))))
 
-    def advance(self, name):
+    def advance(self, name, action=None):
         state = self._read(name)
+        if action is not None:
+            action = label(action, 64)
+            if action in state['actions']:
+                return state['actions'][action]
         card = self._mounted_card(state)
         next_state, report = expose(state, card)
+        if action is not None:
+            next_state = {**next_state, 'actions': {**next_state['actions'], action: report}}
         self._save(state, next_state)
         return report
 

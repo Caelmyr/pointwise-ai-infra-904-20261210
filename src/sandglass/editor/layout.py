@@ -87,6 +87,16 @@ def grid_crop(layout, name, first, width):
                   'frames': [{'name': row['name'], 'colors': row['colors'][first:limit]} for row in layout['frames']]})
 
 
+def condense_sheet(layout, name):
+    width = layout['width']
+    if width % 2:
+        raise Refusal('width', 'condensing pairs requires an even grid width')
+    frames = [{'name': row['name'],
+               'colors': [max(pair) for pair in zip(row['colors'][::2], row['colors'][1::2])]}
+              for row in layout['frames']]
+    return sheet({'name': name, 'label': layout['label'], 'width': width // 2, 'frames': frames})
+
+
 def trace_replacement(layout, new_name, replacement_name, pixels):
     find(layout, replacement_name)
     edited = [{'name': row['name'], 'colors': pixels if row['name'] == replacement_name else row['colors']}

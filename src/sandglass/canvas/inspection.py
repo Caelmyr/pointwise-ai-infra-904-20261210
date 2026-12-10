@@ -8,9 +8,15 @@ def flatten(commands):
     transcript = []
     for instruction in commands:
         active = table.active
-        table.apply(instruction)
+        outcome = table.apply(instruction)
         event = instruction.receipt()
-        event['layer'] = table.active if instruction.op == 'O' else active
+        if instruction.op == 'O':
+            event['layer'] = table.active
+        elif instruction.op == 'R':
+            event['layer'] = instruction.parameters['layer']
+            event['erased'] = outcome
+        else:
+            event['layer'] = active
         transcript.append(event)
     return {'table': table.summary(), 'commands': transcript}
 
@@ -56,6 +62,10 @@ def inventory(report):
                                             'size': len(item['data']['colors'])})
         elif item['op'] == 'C':
             entries[-1]['closed'] = item['source']
+        elif item['op'] == 'R':
+            entry = next(row for row in entries if row['layer'] == item['layer'])
+            entry.setdefault('erasures', []).append({'at': item['source'], 'grids': item['data']['grids'],
+                                                     'erased': item['erased']})
     return entries
 
 

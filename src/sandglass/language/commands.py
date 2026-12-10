@@ -4,7 +4,7 @@ from ..shelf import Refusal, label
 
 MAGIC = b'SA1'
 GRIDS = 6
-HEADER_LENGTH = {'O': 1, 'D': 2, 'C': 0, 'F': 1, 'S': 2}
+HEADER_LENGTH = {'O': 1, 'D': 2, 'C': 0, 'F': 1, 'R': 3, 'S': 2}
 MAX_COMMANDS = 4096
 
 
@@ -37,6 +37,11 @@ def tail_length(op, head, start):
         if not 1 <= size <= 48:
             raise WireError(start, 'frame name requires 1..48 bytes')
         return size
+    if op == 'R':
+        _, first, size = head
+        if not 1 <= size <= GRIDS or first + size > GRIDS:
+            raise WireError(start, 'erasure extends beyond the grid')
+        return (size + 7) // 8
     return 0
 
 
@@ -58,6 +63,13 @@ def unpack(op, head, tail, start):
             return {'name': label(tail.decode('utf-8'), 48)}
         except (UnicodeError, Refusal) as exc:
             raise WireError(start, 'frame name must be printable UTF-8') from exc
+    if op == 'R':
+        layer, first, size = head
+        if size % 8 and tail[-1] & (0xFF >> (size % 8)):
+            raise WireError(start, 'unused mask bits must read zero')
+        grids = [first + index for index in range(size)
+                 if tail[index // 8] & (0x80 >> (index % 8))]
+        return {'layer': layer, 'first': first, 'size': size, 'grids': grids}
     if op == 'S':
         return {'count': int.from_bytes(head, 'big')}
     return {}

@@ -73,3 +73,55 @@ class TestProjector(GalleryCase):
         with self.assertRaisesRegex(Refusal, 'different exhibit'):
             self.call('unmount', 'glass', 'elsewhere')
         self.assertEqual(self.call('panel', 'glass')['displayed'], first)
+
+    def test_action_replay_returns_first_receipt_after_restart(self):
+        self.issue()
+        self.call('mount', 'glass', 'workshop')
+        first = self.call('advance', 'glass', 'take-0001')
+        self.again()
+        replay = self.call('advance', 'glass', 'take-0001')
+        self.assertEqual(replay, first)
+        self.assertEqual(len(self.call('history', 'glass', 0, 10)['entries']), 1)
+        self.assertEqual(self.call('panel', 'glass')['next'], 1)
+        second = self.call('advance', 'glass', 'take-0002')
+        self.assertEqual((second['shown']['number'], second['shown']['record']), (2, 2))
+
+    def test_same_color_frames_replay_by_action_not_color(self):
+        self.issue()
+        self.call('mount', 'glass', 'workshop')
+        self.call('advance', 'glass', 'take-0001')
+        second = self.call('advance', 'glass', 'take-0002')
+        third = self.call('advance', 'glass', 'take-0003')
+        self.assertEqual(second['shown']['pixels'], third['shown']['pixels'])
+        self.assertNotEqual(second['shown']['name'], third['shown']['name'])
+        self.again()
+        replay = self.call('advance', 'glass', 'take-0002')
+        self.assertEqual(replay, second)
+        self.assertEqual((replay['shown']['record'], replay['shown']['name']), (2, '铺砂'))
+        self.assertEqual(len(self.call('history', 'glass', 0, 10)['entries']), 3)
+        end = self.call('advance', 'glass', 'take-0004')
+        self.assertEqual(end['state'], 'end-of-card')
+        self.again()
+        self.assertEqual(self.call('advance', 'glass', 'take-0004'), end)
+        self.assertEqual(len(self.call('history', 'glass', 0, 10)['entries']), 3)
+
+    def test_action_label_is_validated_before_mounting_check(self):
+        self.issue()
+        self.call('mount', 'glass', 'workshop')
+        with self.assertRaisesRegex(Refusal, 'label'):
+            self.call('advance', 'glass', '')
+        self.assertIsNone(self.call('panel', 'glass')['displayed'])
+
+    def test_veil_quick_view_card_plays_three_frames_on_nine_slots(self):
+        self.capture('veil', 'veil')
+        self.call('extract', 'veil', 'veil-full', ['底纹', '落砂', '擦纹'])
+        self.call('condense', 'veil-full', 'veil-quick')
+        self.stock()
+        ticket = self.call('issue', {'exhibit': 'veil-show', 'screen': 'glass',
+                                     'edit': 'veil-quick', 'card': 'veil-card'})
+        self.assertEqual((ticket['width'], ticket['cells']), (3, 9))
+        self.call('mount', 'glass', 'veil-show')
+        shown = [self.call('advance', 'glass', f'take-000{n}')['shown'] for n in (1, 2, 3)]
+        self.assertEqual([row['pixels'] for row in shown], [[2, 0, 3], [4, 5, 3], [4, 5, 3]])
+        self.assertEqual([row['number'] for row in shown], [1, 2, 3])
+        self.assertEqual(self.call('advance', 'glass', 'take-0004')['state'], 'end-of-card')

@@ -1,6 +1,6 @@
 from ..archive import TapeCloset
 from ..shelf import Refusal, array, digest, raw_json, slug
-from .layout import color_proofs, contact_sheet, find, grid_changes, grid_crop, join_sheets, occupancy, rename, sheet, trace_replacement
+from .layout import color_proofs, condense_sheet, contact_sheet, find, grid_changes, grid_crop, join_sheets, occupancy, rename, sheet, trace_replacement
 
 AREA = 'edits'
 
@@ -72,6 +72,11 @@ class FrameDesk:
         new = grid_crop(layout, name, first, width)
         return self._save(new, {'kind': 'crop', 'name': source, 'sha256': layout['edit_sha256'],
                                 'first': first, 'width': width})
+
+    def condense(self, source, name):
+        layout = self.get(source)
+        merged = condense_sheet(layout, name)
+        return self._save(merged, {'kind': 'condense', 'name': source, 'sha256': layout['edit_sha256']})
 
     def color_mask(self, name, color):
         layout = self.get(name)

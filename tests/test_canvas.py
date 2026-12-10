@@ -51,3 +51,41 @@ class TestCanvas(TestCase):
     def test_late_invalid_named_frame_never_seals_canvas(self):
         with self.assertRaisesRegex(WireError, 'unique'):
             scan([wire(b'O\x01', b'D\x00\x01\x2f', b'C', b'F\x01a', b'F\x01a')])
+
+    def test_erasure_rewrites_closed_layer_and_keeps_prior_frames(self):
+        report = scan([load_tape('veil')])
+        frames = report['table']['frames']
+        self.assertEqual([row['name'] for row in frames], ['底纹', '落砂', '擦纹'])
+        self.assertEqual(frames[0]['cells'], [1, 2, 0, 0, 3, 0])
+        self.assertEqual(frames[1]['cells'], [1, 4, 5, 0, 3, 0])
+        self.assertEqual(frames[2]['cells'], [0, 4, 5, 0, 3, 0])
+        self.assertIsNone(frames[2]['visible'][0])
+        self.assertEqual(frames[2]['visible'][1]['layer'], 2)
+        event = [row for row in report['commands'] if row['op'] == 'R'][0]
+        self.assertEqual(event['layer'], 1)
+        self.assertEqual(event['data'], {'layer': 1, 'first': 0, 'size': 2, 'grids': [0, 1]})
+        self.assertEqual(event['erased'], [0, 1])
+        self.assertEqual(event['source'], [35, 40])
+
+    def test_same_mask_on_swapped_target_erases_what_exists(self):
+        veil = scan([load_tape('veil')])
+        control = scan([load_tape('veil-control')])
+        self.assertEqual(veil['table']['frames'][2]['cells'], [0, 4, 5, 0, 3, 0])
+        self.assertEqual(control['table']['frames'][2]['cells'], [1, 2, 5, 0, 3, 0])
+        requested = lambda report: [event['data']['grids'] for event in report['commands'] if event['op'] == 'R']
+        actual = lambda report: [event['erased'] for event in report['commands'] if event['op'] == 'R']
+        self.assertEqual(requested(veil), requested(control))
+        self.assertEqual(actual(veil), [[0, 1]])
+        self.assertEqual(actual(control), [[1]])
+
+    def test_erasure_requires_closed_table_and_existing_layer(self):
+        with self.assertRaisesRegex(WireError, 'every layer'):
+            scan([wire(b'O\x01', b'D\x00\x01\x2f', b'R\x01\x00\x01\x80')])
+        with self.assertRaisesRegex(WireError, 'not a prepared layer'):
+            scan([wire(b'O\x01', b'D\x00\x01\x2f', b'C', b'R\x02\x00\x01\x80', b'F\x01a')])
+
+    def test_layer_inventory_lists_erasures_with_byte_ranges(self):
+        report = scan([load_tape('veil')])
+        layers = inventory(report)
+        self.assertEqual(layers[0]['erasures'], [{'at': [35, 40], 'grids': [0, 1], 'erased': [0, 1]}])
+        self.assertNotIn('erasures', layers[1])

@@ -29,6 +29,7 @@ WIRES = (
     (TapeCloset, 'repackage', 'repackage'), (TapeCloset, 'source_for_frame', 'frame-source'),
     (TapeCloset, 'grid_history', 'grid-history'), (TapeCloset, 'motion_log', 'motion-log'),
     (FrameDesk, 'join', 'join'), (FrameDesk, 'crop', 'crop'), (FrameDesk, 'color_mask', 'color-mask'),
+    (FrameDesk, 'condense', 'condense'),
     (FrameDesk, 'lineage', 'lineage'), (PrintCounter, 'payload', 'card-payload'),
     (PrintCounter, 'fit', 'fit'), (PrintCounter, 'pixel_inventory', 'pixel-inventory'),
     (PrintCounter, 'headroom', 'headroom'), (ProjectionBooth, 'changed', 'screen-change'),
